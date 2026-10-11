@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`nas/airgap-check.py`: the air-gap scan can run on the NAS itself.** The scan used to read the
+  USB media over SMB from the Windows host. At RAHR on 2026-10-09/10 a wedged USB disk left the smbd
+  serving DC-001 blocked in D-state, and the backup shares on that same connection froze with it, so
+  Macrium image backups died with error 59. The new script reads the media locally (Synology DSM 7,
+  Python 3.8, stdlib only), runs the same assertion as `Test-AirGapChain` and pings the same
+  `{companyId}-usb-copy` check with the same verdict rules. Each medium is scanned in its own child
+  process under a hard timeout. A child stuck on a wedged disk is abandoned and the medium counts as
+  not reachable, and the child's lock makes later runs skip that medium instead of stacking more stuck
+  processes on it. To use it, remove `airGapRepositories` from the Windows `config.json`. The Windows
+  script is unchanged and needs no release.
+
 ## [2.8.0] - 2026-10-05
 
 ### Added

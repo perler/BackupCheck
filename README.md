@@ -190,6 +190,27 @@ The verdict goes to one check, `{companyId}-usb-copy`, with a line per machine i
 any failed machine fails the check. If no medium is reachable the check is **not pinged**, so it
 goes late rather than reporting either way.
 
+#### Running the air-gap scan on the NAS instead (`nas/airgap-check.py`)
+
+Reading USB media over SMB puts the Windows host's backup connection at risk: Samba serves that
+host from a single smbd process, and when a USB disk wedges, that process blocks and every share on
+the connection freezes with it, including the one Macrium is writing to (RAHR, 2026-10-09). Where
+that matters, drop `airGapRepositories` from `config.json` and run the scan on the NAS as a DSM
+Task Scheduler job (user `root`, hourly):
+
+```
+python3 /volume1/@eeb-backupcheck/airgap-check.py \
+  --root /volumeUSB1/usbshare=usbshare1 --root /volumeUSB2/usbshare=usbshare2 \
+  --ping-url https://healthchecks.patsplanet.com/ping/<uuid-of-{companyId}-usb-copy> \
+  --timeout 900 --log /volume1/@eeb-backupcheck/airgap-check.log
+```
+
+Same assertion, same check, same verdict rules as above. The labels after `=` only name the medium in
+the ping body. `--dry-run` prints the verdict without pinging. Each medium is scanned in its own child
+process. A scan still running after `--timeout` seconds is abandoned and that medium counts as not
+reachable. Its lock in `/run/backupcheck-airgap/` stays held, so later runs skip a wedged medium at
+once instead of adding another stuck process.
+
 ### .env
 
 ```
