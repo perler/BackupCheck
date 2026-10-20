@@ -80,7 +80,7 @@ def fetch_all_atera_agents(api_key, verbose=False):
     """Fetch all agents from Atera, handling pagination (50 per page)."""
     agents = []
     page = 1
-    headers = {"X-API-KEY": api_key, "Accept": "application/json"}
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
 
     while True:
         url = f"https://app.atera.com/api/v3/agents?page={page}&itemsInPage=50"

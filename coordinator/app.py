@@ -177,7 +177,7 @@ def require_admin_key(f):
 
 def _atera_request(url):
     """Make a request to the Atera API."""
-    headers = {"X-API-KEY": ATERA_API_KEY, "Accept": "application/json"}
+    headers = {"Authorization": f"Bearer {ATERA_API_KEY}", "Accept": "application/json"}
     req = urllib.request.Request(url, headers=headers)
     req.add_header("User-Agent", f"BackupCheck-Coordinator/{COORDINATOR_VERSION}")
     with urllib.request.urlopen(req, timeout=30) as resp:
