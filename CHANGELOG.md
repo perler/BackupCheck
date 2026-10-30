@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Workstation and notebook checks alert through the Asana webhook only.** With `HC_WKS_NB_CHANNELS`
+  set to the webhook channel uuid, `ensure_hc_config` restricts `wks`/`nb` checks to that channel;
+  auto-created checks otherwise inherit every project channel, email included. Servers are unchanged.
+  Empty (the default) leaves channels alone. Not redeployed by this change.
+
 ### Added
 - **`nas/airgap-check.py`: the air-gap scan can run on the NAS itself.** The scan used to read the
   USB media over SMB from the Windows host. At RAHR on 2026-10-09/10 a wedged USB disk left the smbd

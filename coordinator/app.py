@@ -41,6 +41,10 @@ HC_PING_KEY = os.environ.get("HC_PING_KEY", "")
 # Healthchecks endpoints; defaults are the healthchecks.io cloud (unchanged behaviour).
 HC_API_URL = (os.environ.get("HC_API_URL") or "https://healthchecks.io").rstrip("/")
 HC_PING_URL = (os.environ.get("HC_PING_URL") or "https://hc-ping.com").rstrip("/")
+# Channel uuid (the hc-asana-bridge webhook) that workstation/notebook checks are
+# restricted to. Auto-created checks otherwise inherit EVERY project channel,
+# email included. Empty = leave channels alone.
+HC_WKS_NB_CHANNELS = os.environ.get("HC_WKS_NB_CHANNELS", "")
 ATERA_API_KEY = os.environ.get("ATERA_API_KEY", "")
 API_KEYS = [k.strip() for k in os.environ.get("COORDINATOR_API_KEYS", "").split(",") if k.strip()]
 ADMIN_KEY = os.environ.get("COORDINATOR_ADMIN_KEY", "")
@@ -418,11 +422,14 @@ def hc_desired_config(company_id, name):
     profile = DEVICE_PROFILES.get(prefix)
     if not profile:
         return None
-    return {
+    desired = {
         "tags": " ".join(HC_BASE_TAGS + (company_id, prefix)),
         "timeout": profile["timeout"],
         "grace": profile["grace"],
     }
+    if prefix in ("wks", "nb") and HC_WKS_NB_CHANNELS:
+        desired["channels"] = HC_WKS_NB_CHANNELS
+    return desired
 
 
 def ensure_hc_config(db, slug, company_id, name):
