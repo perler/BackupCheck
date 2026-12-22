@@ -18,7 +18,8 @@ progress", not a failure. One check gets one verdict; any failed machine fails
 it. No reachable medium -> no ping, so the check goes late instead of lying.
 Freshness (NAS only, 2026-12-22): a machine also fails when its newest complete
 image on any reachable medium is older than --max-age-days (default 8).
-Machines in --age-exempt (unused ones) skip that age rule only.
+Machines in --age-exempt (unused ones) skip that age rule, and an empty folder
+(no image chain) of such a machine counts as OK; a broken chain still fails.
 
 Isolation: every medium is scanned in its own child process with a hard
 timeout. A child stuck on a wedged disk (D-state, unkillable) is abandoned and
@@ -141,6 +142,9 @@ def apply_freshness(results, max_age_days, exempt):
     for r in results:
         t = newest.get(r["MachineName"].lower())
         if r["MachineName"].lower() in exempt:
+            if r["Status"] == "FAIL" and r["Detail"].startswith("no image chain"):
+                # an unused machine with an empty folder has nothing to restore and nothing to protect
+                r["Status"] = "OK"
             r["Detail"] += "; age not checked (unused per Pat 2026-12-22)"
         elif r["Status"] == "OK" and t < cutoff:
             r["Status"] = "FAIL"
