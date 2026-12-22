@@ -16,10 +16,6 @@ base and every member must carry the Macrium end-of-file marker in its last
 64 bytes; a member without the marker written within the last hour is "in
 progress", not a failure. One check gets one verdict; any failed machine fails
 it. No reachable medium -> no ping, so the check goes late instead of lying.
-Freshness (NAS only, 2026-12-22): a machine also fails when its newest complete
-image on any reachable medium is older than --max-age-days (default 8).
-Machines in --age-exempt (unused ones) skip that age rule, and an empty folder
-(no image chain) of such a machine counts as OK; a broken chain still fails.
 
 Isolation: every medium is scanned in its own child process with a hard
 timeout. A child stuck on a wedged disk (D-state, unkillable) is abandoned and
@@ -31,7 +27,6 @@ Usage:
   airgap-check.py --root /volumeUSB1/usbshare=usbshare1 [--root ...]
                   --ping-url https://healthchecks.example/ping/<uuid>
                   [--timeout 900] [--dry-run] [--log FILE]
-                  [--age-exempt NB003,NB008,NB004]
 """
 import argparse
 import fcntl
@@ -42,7 +37,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.2.0"
+VERSION = "1.0.0"
 END_MARKER = b"__79241006_2651_11D4_"   # $script:MacriumEndMarker in Monitor-Backups.ps1
 MEMBER_RE = re.compile(r"^([0-9A-Fa-f]{16})-\d{2}-\d{2}\.mrimg$", re.I)
 LOCK_DIR = "/run/backupcheck-airgap"
@@ -126,30 +121,8 @@ def test_chain(path, machine):
         res["Detail"] = "chain %s: copy in progress (%s written within the last hour)%s" % (newest_id, ", ".join(busy), note)
     else:
         res["Status"] = "OK"
-        res["NewestTime"] = newest_t
         res["Detail"] = "chain %s: base + %d file(s), %d/%d complete, newest %s%s" % (newest_id, n - 1, n, n, stamp, note)
     return res
-
-
-def apply_freshness(results, max_age_days, exempt):
-    """FAIL a machine whose newest complete image on any reachable medium is too old."""
-    newest = {}
-    for r in results:
-        if r["Status"] == "OK":
-            key = r["MachineName"].lower()
-            newest[key] = max(newest.get(key, 0), r["NewestTime"])
-    cutoff = time.time() - max_age_days * 86400
-    for r in results:
-        t = newest.get(r["MachineName"].lower())
-        if r["MachineName"].lower() in exempt:
-            if r["Status"] == "FAIL" and r["Detail"].startswith("no image chain"):
-                # an unused machine with an empty folder has nothing to restore and nothing to protect
-                r["Status"] = "OK"
-            r["Detail"] += "; age not checked (unused per Pat 2026-12-22)"
-        elif r["Status"] == "OK" and t < cutoff:
-            r["Status"] = "FAIL"
-            r["Detail"] = "newest restorable image %s, older than %d days (%s)" % (
-                time.strftime("%Y-%m-%d", time.localtime(t)), max_age_days, r["Detail"])
 
 
 def scan_medium(root, label):
@@ -222,6 +195,8 @@ def run_scans(roots, timeout, logfile):
             unreachable.append((label, data.get("reason")))
             continue
         reachable += 1
+        for r in data["results"]:
+            log(logfile, "  [%s] %s: %s" % ({"BUSY": "SKIP"}.get(r["Status"], r["Status"]), r["MachineName"], r["Detail"]))
         results += data["results"]
     return results, reachable, unreachable
 
@@ -232,10 +207,6 @@ def main():
     ap.add_argument("--root", action="append", default=[], help="medium root, optionally =LABEL")
     ap.add_argument("--ping-url", help="Healthchecks ping URL of the air-gap check (uuid form)")
     ap.add_argument("--timeout", type=int, default=900, help="hard limit for all media, seconds")
-    ap.add_argument("--max-age-days", type=int, default=8,
-                    help="fail a machine whose newest complete image is older (rotation is weekly)")
-    ap.add_argument("--age-exempt", default="NB003,NB008,NB004",
-                    help="comma-separated unused machines the age rule skips")
     ap.add_argument("--dry-run", action="store_true", help="print the verdict, do not ping")
     ap.add_argument("--log", help="append log lines to this file")
     a = ap.parse_args()
@@ -254,10 +225,6 @@ def main():
     if reachable == 0:
         log(a.log, "No air-gap medium reachable - not pinging (check will go late)")
         return 1
-
-    apply_freshness(results, a.max_age_days, set(a.age_exempt.lower().split(",")))
-    for r in results:
-        log(a.log, "  [%s] %s: %s" % ({"BUSY": "SKIP"}.get(r["Status"], r["Status"]), r["MachineName"], r["Detail"]))
 
     ok = sum(r["Status"] == "OK" for r in results)
     fail = sum(r["Status"] == "FAIL" for r in results)
