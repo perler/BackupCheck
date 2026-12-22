@@ -205,7 +205,9 @@ python3 /volume1/@eeb-backupcheck/airgap-check.py \
   --timeout 900 --log /volume1/@eeb-backupcheck/airgap-check.log
 ```
 
-Same assertion, same check, same verdict rules as above. The labels after `=` only name the medium in
+Same assertion, same check, same verdict rules as above, plus one the Windows scan does not have:
+a machine also fails when its newest complete image on any reachable medium is older than
+`--max-age-days` (default 8, for weekly rotation). The labels after `=` only name the medium in
 the ping body. `--dry-run` prints the verdict without pinging. Each medium is scanned in its own child
 process. A scan still running after `--timeout` seconds is abandoned and that medium counts as not
 reachable. Its lock in `/run/backupcheck-airgap/` stays held, so later runs skip a wedged medium at

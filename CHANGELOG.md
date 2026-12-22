@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Empty (the default) leaves channels alone. Not redeployed by this change.
 
 ### Added
+- **`nas/airgap-check.py` 1.1.0: a stale air-gap copy now alerts.** A machine fails when its newest
+  complete image on any reachable medium is older than `--max-age-days` (default 8).
 - **`nas/airgap-check.py`: the air-gap scan can run on the NAS itself.** The scan used to read the
   USB media over SMB from the Windows host. At RAHR on 2026-10-09/10 a wedged USB disk left the smbd
   serving DC-001 blocked in D-state, and the backup shares on that same connection froze with it, so
