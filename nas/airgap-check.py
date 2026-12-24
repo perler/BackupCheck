@@ -15,7 +15,9 @@ Same assertion and same ping as Monitor-Backups.ps1 (Test-AirGapChain, Phase
 base and every member must carry the Macrium end-of-file marker in its last
 64 bytes; a member without the marker written within the last hour is "in
 progress", not a failure. One check gets one verdict; any failed machine fails
-it. No reachable medium -> no ping, so the check goes late instead of lying.
+it, and so does any medium that cannot be read (RAHR, 2026-11-17: a wedged disk
+was reported as success). Only when every medium is simply not attached is there
+no ping, so the check goes late.
 
 Isolation: every medium is scanned in its own child process with a hard
 timeout. A child stuck on a wedged disk (D-state, unkillable) is abandoned and
@@ -37,10 +39,11 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.3.0"
 END_MARKER = b"__79241006_2651_11D4_"   # $script:MacriumEndMarker in Monitor-Backups.ps1
 MEMBER_RE = re.compile(r"^([0-9A-Fa-f]{16})-\d{2}-\d{2}\.mrimg$", re.I)
 LOCK_DIR = "/run/backupcheck-airgap"
+NOT_MOUNTED = "not mounted (no disk attached?)"
 
 
 def log(logfile, msg):
@@ -128,7 +131,7 @@ def test_chain(path, machine):
 def scan_medium(root, label):
     out = {"reachable": False, "reason": "", "results": []}
     if not os.path.ismount(root):
-        out["reason"] = "not mounted (no disk attached?)"
+        out["reason"] = NOT_MOUNTED
         return out
     try:
         share_copies = sorted(e.name for e in os.scandir(root) if e.is_dir() and not skip_dir(e.name))
@@ -222,21 +225,23 @@ def main():
     log(a.log, "BackupCheck NAS air-gap v%s, media: %s" % (VERSION, ", ".join(l for _, l in roots)))
     results, reachable, unreachable = run_scans(roots, a.timeout, a.log)
 
-    if reachable == 0:
-        log(a.log, "No air-gap medium reachable - not pinging (check will go late)")
+    if reachable == 0 and all(reason == NOT_MOUNTED for _, reason in unreachable):
+        log(a.log, "No air-gap medium attached - not pinging (check will go late)")
         return 1
 
     ok = sum(r["Status"] == "OK" for r in results)
     fail = sum(r["Status"] == "FAIL" for r in results)
     busy = sum(r["Status"] == "BUSY" for r in results)
-    success = fail == 0 and len(results) > 0
+    success = fail == 0 and not unreachable and len(results) > 0
     header = "[BackupCheck NAS air-gap v%s] Air-gap media: %d of %d reachable, %d machine(s): %d ok, %d fail, %d in progress" % (
         VERSION, reachable, len(roots), len(results), ok, fail, busy)
-    if not results:
+    if unreachable:
+        header += " - FAIL: %d medium/media not reachable" % len(unreachable)
+    elif not results:
         header += " - FAIL: no image chain on any reachable medium"
     lines = ["%-4s %s: %s [%s]" % (r["Status"], r["MachineName"], r["Detail"], r["Medium"])
              for r in sorted(results, key=lambda r: (r["Status"], r["MachineName"].lower()))]
-    lines += ["n/a  medium %s not reachable: %s" % u for u in unreachable]
+    lines += ["FAIL medium %s not reachable: %s" % u for u in unreachable]
     message = "\n".join([header] + lines)
     log(a.log, message)
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`nas/airgap-check.py` 1.3.0: an unreachable air-gap medium fails the check.** At RAHR on
+  2026-11-17 one of two media was wedged and its scan abandoned after 900 s, but the ping still went
+  out as success because no machine on the other medium had failed. Now any medium that cannot be read
+  sends `/fail`, also when all of them are stuck. Only "no medium attached at all" still sends no
+  ping. Tests: `nas/test_airgap_check.py`. Not installed on any NAS by this change.
+
 ### Changed
 - **Workstation and notebook checks alert through the Asana webhook only.** With `HC_WKS_NB_CHANNELS`
   set to the webhook channel uuid, `ensure_hc_config` restricts `wks`/`nb` checks to that channel;

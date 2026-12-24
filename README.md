@@ -205,10 +205,11 @@ python3 /volume1/@eeb-backupcheck/airgap-check.py \
   --timeout 900 --log /volume1/@eeb-backupcheck/airgap-check.log
 ```
 
-Same assertion, same check, same verdict rules as above. The labels after `=` only name the medium in
-the ping body. `--dry-run` prints the verdict without pinging. Each medium is scanned in its own child
+Same assertion and same check as above, one stricter verdict rule: a medium that cannot be read
+(wedged, I/O error, or one missing while the other is attached) fails the check. Only when no medium
+is attached at all is there no ping. The labels after `=` only name the medium in the ping body. `--dry-run` prints the verdict without pinging. Each medium is scanned in its own child
 process. A scan still running after `--timeout` seconds is abandoned and that medium counts as not
-reachable. Its lock in `/run/backupcheck-airgap/` stays held, so later runs skip a wedged medium at
+reachable, so the check fails. Its lock in `/run/backupcheck-airgap/` stays held, so later runs skip a wedged medium at
 once instead of adding another stuck process.
 
 ### .env
